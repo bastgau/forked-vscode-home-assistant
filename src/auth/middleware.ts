@@ -12,6 +12,7 @@ import { AuthManager } from "./manager";
  */
 export class AuthMiddleware {
   private static outputChannel: vscode.OutputChannel;
+  private static readonly installedConnections = new WeakSet<object>();
   private constructor(private readonly context: vscode.ExtensionContext) {}
 
   /**
@@ -43,6 +44,15 @@ export class AuthMiddleware {
     context: vscode.ExtensionContext,
     connection: MessageConnection
   ): Promise<void> {
+    // The language client creates a new connection each time it (re)starts the server:
+    // install once per connection, but on every new one, otherwise a restarted server
+    // would never receive the token and the URL.
+    if (AuthMiddleware.installedConnections.has(connection)) {
+      AuthMiddleware.log("Auth middleware already installed on this connection");
+      return;
+    }
+    AuthMiddleware.installedConnections.add(connection);
+
     const middleware = new AuthMiddleware(context);
     
     AuthMiddleware.log("Installing auth middleware on connection");
