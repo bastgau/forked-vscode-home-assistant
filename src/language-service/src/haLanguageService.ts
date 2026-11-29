@@ -38,6 +38,13 @@ export class HomeAssistantLanguageService {
   private templateCache = new Map<string, { value: string; timestamp: number }>();
   private readonly CACHE_DURATION = 30000; // 30 seconds
 
+  /**
+   * Matches the end of the text preceding a value that carries one of the
+   * Home Assistant include tags, e.g. "sensor: !include_dir_merge_list ".
+   */
+  private static readonly includeTagBeforeValue =
+    /!include(?:_dir_(?:merge_)?(?:list|named))?[ \t]+$/;
+
   constructor(
     private yamlLanguageService: LanguageService,
     private haConfig: HomeAssistantConfiguration,
@@ -256,24 +263,16 @@ export class HomeAssistantLanguageService {
         }
       }
 
-      // Fetch the text before the error, this might be "!include"
-      const includeStartChar = Math.max(0, startChar - 9);
-      const includeEndChar = Math.max(0, startChar - 1);
-      
-      if (includeStartChar < includeEndChar) {
-        const possibleInclude = document.getText(
-          Range.create(
-            startLine,
-            includeStartChar,
-            endLine,
-            includeEndChar,
-          ),
-        );
-
-        // Skip errors about include, everything can be included
-        if (possibleInclude === "!include") {
-          continue;
-        }
+      // Skip errors about includes (!include, !include_dir_list, !include_dir_named,
+      // !include_dir_merge_list, !include_dir_merge_named), everything can be included.
+      // yaml-language-server validates the value of a tagged scalar without its tag
+      // (e.g. "sensors/" for "!include_dir_merge_list sensors/"), so the included path
+      // can never match the schema of the integration it replaces.
+      const textBeforeError = document.getText(
+        Range.create(startLine, 0, startLine, startChar),
+      );
+      if (HomeAssistantLanguageService.includeTagBeforeValue.test(textBeforeError)) {
+        continue;
       }
 
       diagnosticItem.severity = 1; // Convert all warnings to errors
