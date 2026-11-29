@@ -7,22 +7,41 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 
-// Read the gitignore file
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-let ignores = [];
+/**
+ * Converts a .gitignore pattern to an ESLint (flat config) ignore pattern,
+ * following the same rules as `includeIgnoreFile` of @eslint/compat:
+ * - a pattern without a slash, or with only a trailing one, matches at any depth;
+ * - a leading slash anchors the pattern to the root of the repository;
+ * - a leading `!` keeps negating the pattern.
+ */
+function gitignoreToEslintPattern(line) {
+  const negated = line.startsWith("!");
+  const pattern = (negated ? line.slice(1) : line).trimEnd();
+  const slashIndex = pattern.indexOf("/");
+  const anyDepth = slashIndex < 0 || slashIndex === pattern.length - 1 ? "**/" : "";
+  const fromRoot = slashIndex === 0 ? pattern.slice(1) : pattern;
+  return `${negated ? "!" : ""}${anyDepth}${fromRoot}`;
+}
+
+// Files ignored by git (e.g. the generated src/language-service/dist) are not linted
+let gitignorePatterns = [];
 try {
-  const gitignoreContent = readFileSync(`${__dirname}/.gitignore`, "utf8");
-  ignores = gitignoreContent
-    .split("\n")
-    .filter(line => line.trim() !== "" && !line.startsWith("//"))
-    .map(pattern => pattern.startsWith("!") ? pattern : `!${pattern}`);
+  gitignorePatterns = readFileSync(`${__dirname}/.gitignore`, "utf8")
+    .split(/\r?\n/)
+    .filter(line => line.trim() !== "" && !line.startsWith("#"))
+    .map(gitignoreToEslintPattern);
 } catch {
-  // Could not read .gitignore file, ignores will not be set
+  // Could not read the .gitignore file: only the patterns below are ignored
 }
 
 export default tseslint.config(
+  {
+    // An object with only `ignores` holds global ignores: these files are not linted at all
+    ignores: ["**/node_modules/**", "**/out/**", ...gitignorePatterns],
+  },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
   ...tseslint.configs.stylistic,
@@ -49,7 +68,5 @@ export default tseslint.config(
       "@stylistic/quotes": ["warn", "double"],
       "@stylistic/indent": ["warn", 2],
     },
-    // Ignore files that match patterns in .gitignore
-    ignores: ["**/node_modules/**", "**/out/**", ...ignores],
   },
 );
