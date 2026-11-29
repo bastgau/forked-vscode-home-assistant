@@ -55,6 +55,46 @@ suite("Integration File Schemas Tests", () => {
     "configuration.yaml/camera": `- platform: generic
   still_image_url: https://example.com/snapshot.jpg
 `,
+    "configuration.yaml/template": `- triggers:
+    - trigger: time_pattern
+      minutes: "/1"
+  conditions:
+    - condition: template
+      value_template: "{{ now() - states('sensor.uptime') | as_datetime > timedelta(minutes=5) }}"
+  sensor:
+    - name: "Unavailable Entities Not Flagged"
+      unique_id: unavailable_entities_not_flagged
+      icon: mdi:alert-circle-outline
+      state_class: measurement
+      variables:
+        ignored: >
+          {{ (label_entities('known_offline')
+              + label_entities('experimental')) | unique | list }}
+        unavailable: >
+          {{ states | selectattr('state','eq','unavailable')
+                    | rejectattr('entity_id','in',ignored)
+                    | map(attribute='entity_id') | list }}
+      state: "{{ unavailable | count }}"
+      attributes:
+        entities: "{{ unavailable }}"
+- trigger_variables:
+    prefix: kitchen
+  triggers:
+    - trigger: event
+      event_type: "{{ prefix }}_motion"
+  variables:
+    label: "{{ prefix }} motion"
+  actions:
+    - action: logbook.log
+      data:
+        name: Kitchen
+        message: "{{ label }}"
+  binary_sensor:
+    - name: "Kitchen motion"
+      variables:
+        my_entity: sensor.watts
+      state: "{{ my_entity | has_value }}"
+`,
     "configuration.yaml/script": `notify_me:
   alias: Notify me
   sequence:
@@ -134,6 +174,22 @@ suite("Integration File Schemas Tests", () => {
       );
     });
   }
+
+  test("an unknown key in a template block is still reported", async () => {
+    const document = TextDocument.create(
+      documents["configuration.yaml/template"].uri,
+      "home-assistant",
+      2,
+      files["configuration.yaml/template"].replace("  triggers:", "  triggerz:"),
+    );
+
+    const diagnostics = await languageService.getDiagnostics(document);
+
+    assert.ok(
+      diagnostics.some((d) => document.getText().split("\n")[d.range.start.line].includes("triggerz")),
+      `Expected "triggerz" to be reported, got: ${JSON.stringify(diagnostics.map((d) => [d.range.start.line + 1, d.message]))}`,
+    );
+  });
 
   test("invalid platform in a binary_sensor file is still reported", async () => {
     const document = TextDocument.create(
