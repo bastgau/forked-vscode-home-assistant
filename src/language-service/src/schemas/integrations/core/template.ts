@@ -3,6 +3,7 @@
  * Source: https://github.com/home-assistant/core/blob/dev/homeassistant/components/template/
  */
 import {
+  Data,
   DeviceClassesBinarySensor,
   DeviceClassesCover,
   DeviceClassesSensor,
@@ -135,6 +136,38 @@ export interface Item {
   action?: Action | Action[];
 
   /**
+   * Define actions to be executed when the trigger fires. Optional. Variables set by the action script are available when evaluating entity templates.
+   * This can be used to interact with anything via services, in particular services with response data. See action documentation.
+   * https://www.home-assistant.io/integrations/template/#actions
+   */
+  actions?: Action | Action[] | IncludeList;
+
+  /**
+   * Define conditions that have to be met after a trigger fires and before any actions are executed or sensor updates are performed (for trigger-based entities only). Optional. See condition documentation.
+   * https://www.home-assistant.io/integrations/template/#conditions
+   */
+  conditions?: Condition | Condition[] | DynamicTemplate | IncludeList;
+
+  /**
+   * Define one or multiple automation triggers to update the entities. Optional. If omitted will update based on referenced entities. See trigger documentation.
+   * https://www.home-assistant.io/integrations/template/#triggers
+   */
+  triggers?: Trigger | Trigger[] | IncludeList;
+
+  /**
+   * Variables available when the triggers are evaluated, and in the templates of the block (they have a lower priority than `variables`).
+   * https://www.home-assistant.io/integrations/template/#trigger-variables
+   */
+  trigger_variables?: Data;
+
+  /**
+   * Key-value pairs of variable definitions that can be referenced in the templates below. Mostly used by blueprints.
+   * With state-based template entities, variables are only resolved when the configuration is loaded or reloaded. Trigger-based template entities resolve variables between triggers and actions.
+   * https://www.home-assistant.io/integrations/template/#variables
+   */
+  variables?: Data;
+
+  /**
    * Define conditions that have to be met after a trigger fires and before any actions are executed or sensor updates are performed (for trigger-based entities only). Optional. See condition documentation.
    * https://www.home-assistant.io/integrations/template/#condition
    */
@@ -195,6 +228,12 @@ interface BaseItem {
    * https://www.home-assistant.io/integrations/template#unique_id
    */
   unique_id?: string;
+
+  /**
+   * Key-value pairs of variable definitions that can be referenced in the templates of this entity.
+   * https://www.home-assistant.io/integrations/template/#variables
+   */
+  variables?: Data;
 }
 
 interface AlarmControlPanelItem extends BaseItem {
