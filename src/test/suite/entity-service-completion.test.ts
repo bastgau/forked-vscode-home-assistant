@@ -58,10 +58,23 @@ automation:
     // Assert we got some entity completions
     assert.ok(actionCompletions, "Should provide completions for entity_id in action target");
     
-    // Verify some specific completion items if available from test environment
-    if (triggerCompletions && triggerCompletions.items.length > 0) {
+    // The language server must answer, even without a Home Assistant connection.
+    // It used to fail with "-32603 Request textDocument/completion failed
+    // unexpectedly", VS Code then only showed the words of the document.
+    for (const completions of [triggerCompletions, actionCompletions]) {
+      assert.ok(
+        completions?.items.some(item => (typeof item.label === "string" ? item.label : item.label.label) === "!secret"),
+        "Completions should come from the Home Assistant language server",
+      );
+    }
+
+    // Entity completions come from Home Assistant: check them when they are available
+    const entityCompletions = triggerCompletions?.items.filter(
+      item => item.kind === vscode.CompletionItemKind.Variable,
+    ) ?? [];
+    if (entityCompletions.length > 0) {
       // Check for common entity types that should be present in completions
-      const hasEntityTypes = triggerCompletions.items.some(item => {
+      const hasEntityTypes = entityCompletions.some(item => {
         const labelText = typeof item.label === "string" ? item.label : item.label.label;
         return (
           labelText.includes("light.") || 
