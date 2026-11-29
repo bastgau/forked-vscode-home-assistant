@@ -39,7 +39,7 @@ suite("yaml-language-server messages", () => {
 
     assert.strictEqual(
       await getPatternMessage(),
-      'String does not match the pattern of "^a+$".',
+      "String does not match the pattern of \"^a+$\".",
     );
   });
 
@@ -57,7 +57,7 @@ suite("yaml-language-server messages", () => {
 
     assert.strictEqual(
       await getPatternMessage(),
-      'String does not match the pattern of "^a+$".',
+      "String does not match the pattern of \"^a+$\".",
     );
   });
 });
