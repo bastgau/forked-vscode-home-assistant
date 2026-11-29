@@ -1,5 +1,7 @@
 // .vscode-test.js
 const { defineConfig } = require('@vscode/test-cli');
+const os = require('os');
+const path = require('path');
 
 module.exports = defineConfig({
   label: 'Home Assistant Extension Tests',
@@ -19,5 +21,12 @@ module.exports = defineConfig({
   // Use Insiders version for development (uncomment to use Insiders)
   // version: 'insiders',
   // Disable all other extensions during tests
-  launchArgs: ['--disable-extensions']
+  launchArgs: [
+    '--disable-extensions',
+    // VS Code creates a unix socket in its user data directory, and the path of a socket is
+    // limited to 103 characters on macOS. The default directory is inside the checkout
+    // (<runner>/work/<repo>/<repo>/.vscode-test/user-data), which is too long when the
+    // repository has a long name: "listen EINVAL" and no test runs.
+    `--user-data-dir=${path.join(os.tmpdir(), 'vscode-ha-test')}`
+  ]
 });
