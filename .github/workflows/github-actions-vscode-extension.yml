@@ -8,6 +8,9 @@ on:
     branches:
       - main-forked
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     name: Build & Test
@@ -48,11 +51,14 @@ jobs:
         if: runner.os == 'macOS'
         run: npm test
 
-  publish:
-    name: Publish Extension
+  release:
+    name: Release VSIX
     needs: ci
-    if: success() && github.ref == 'refs/heads/main-forked'
+    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main-forked'
     runs-on: ubuntu-latest
+    permissions:
+      # Create the GitHub release and upload the .vsix
+      contents: write
 
     steps:
       - name: ⤵️ Check out code from GitHub
@@ -61,13 +67,11 @@ jobs:
       - name: 🏗 Set up NodeJS
         uses: actions/setup-node@v6.5.0
         with:
-          node-version: "20"
+          # @vscode/vsce 4.x requires Node.js >= 22
+          node-version: "22"
 
       - name: 🏗 Install NodeJS packages
-        run: npm install
-
-      - name: 🚀 Run Linter
-        run: npm run lint
+        run: npm ci
 
       - name: 🚀 Build Schema
         run: npm run schema
@@ -75,17 +79,25 @@ jobs:
       - name: 🚀 Run Compile
         run: npm run compile
 
-      - name: 🚀 VSCode Marketplace Publish
+      - name: 📦 Package VSIX
+        id: package
         run: |
-          npm install -g @vscode/vsce
-          vsce publish -p $VSCE_TOKEN
-          vsce package -o vscode-home-assistant.vsix
-        env:
-          VSCE_TOKEN: ${{ secrets.VSCE_TOKEN }}
+          version="$(node -p "require('./package.json').version")"
+          echo "tag=v${version}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          file="vscode-home-assistant-${version}-${GITHUB_SHA::7}.vsix"
+          npx --yes @vscode/vsce@4.1.1 package --out "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
 
-      - name: 🚀 Open VSX Publish
-        uses: HaaLeo/publish-vscode-extension@v2
-        with:
-          pat: ${{ secrets.OPEN_VSX_TOKEN }}
-          extensionFile: vscode-home-assistant.vsix
-          registryUrl: https://open-vsx.org
+      - name: 🚀 Create the GitHub release with the VSIX
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.package.outputs.tag }}
+          FILE: ${{ steps.package.outputs.file }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # Re-run of the same commit: replace the .vsix of its release
+            gh release upload "$TAG" "$FILE" --clobber
+          else
+            gh release create "$TAG" "$FILE" --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          fi
