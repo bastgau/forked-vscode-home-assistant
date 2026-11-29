@@ -1,6 +1,6 @@
 import * as path from "path";
 import * as vscode from "vscode";
-import { LanguageClientOptions } from "vscode-languageclient";
+import { LanguageClientOptions, State } from "vscode-languageclient";
 import {
   LanguageClient,
   ServerOptions,
@@ -125,6 +125,22 @@ export async function activate(
   context.subscriptions.push(reporter);
 
   try {
+    // The client creates a new connection each time the language server (re)starts, for
+    // instance after it crashed: install the auth middleware on every one of them, or the
+    // restarted server would never receive the token and the URL.
+    context.subscriptions.push(
+      client.onDidChangeState((event) => {
+        if (event.newState !== State.Running) {
+          return;
+        }
+        // @ts-expect-error - We need to access the connection which is private
+        const connection = client._connection || client;
+        AuthMiddleware.install(context, connection).catch((error) =>
+          console.error("Error installing the auth middleware on the new connection:", error),
+        );
+      }),
+    );
+
     // Start the client
     await client.start();
     context.subscriptions.push({ dispose: () => client.stop() });
