@@ -6,6 +6,8 @@ jobs:
   ci:
     name: Build & Test
     strategy:
+      # Let every OS finish, so that a failure on one does not hide the result of the other
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -43,7 +45,7 @@ jobs:
   publish:
     name: Publish Extension
     needs: ci
-    if: success() && github.ref == 'refs/heads/master'
+    if: success() && github.ref == 'refs/heads/main-forked'
     runs-on: ubuntu-latest
 
     steps:
