@@ -17,6 +17,7 @@ import { IncludeDefinitionProvider } from "../language-service/src/definition/in
 import { ScriptDefinitionProvider } from "../language-service/src/definition/scripts";
 import { SecretsDefinitionProvider } from "../language-service/src/definition/secrets";
 import { VsCodeFileAccessor } from "./fileAccessor";
+import { configureYamlLanguageServiceL10n } from "./yamlL10n";
 
 const connection = createConnection(ProposedFeatures.all, undefined, undefined);
 
@@ -66,6 +67,8 @@ connection.onInitialize(async (params) => {
     new ScriptDefinitionProvider(haConfigInstance),
     new SecretsDefinitionProvider(fileAccessor),
   ];
+
+  configureYamlLanguageServiceL10n(params.locale);
 
   const yamlLanguageService = getLanguageService({
     schemaRequestService: async () => "",
