@@ -1,0 +1,51 @@
+name: Build VSIX
+
+# Run it manually from the "Actions" tab ("Run workflow"), on any branch.
+# The .vsix file is attached to the run as an artifact.
+
+# yamllint disable-line rule:truthy
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-vsix:
+    name: Build VSIX
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: ⤵️ Check out code from GitHub
+        uses: actions/checkout@v6
+
+      - name: 🏗 Set up NodeJS
+        uses: actions/setup-node@v6.1.0
+        with:
+          # @vscode/vsce 4.x requires Node.js >= 22
+          node-version: "22"
+
+      - name: 🏗 Install NodeJS packages
+        run: npm ci
+
+      - name: 🚀 Build Schema
+        run: npm run schema
+
+      - name: 🚀 Run Compile
+        run: npm run compile
+
+      - name: 📦 Package VSIX
+        id: package
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          file="vscode-home-assistant-${version}-${GITHUB_SHA::7}.vsix"
+          npx --yes @vscode/vsce@4.1.1 package --out "$file"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+
+      - name: ⬆️ Upload VSIX
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.package.outputs.file }}
+          # Upload the .vsix as-is instead of inside a .zip
+          archive: false
+          if-no-files-found: error
