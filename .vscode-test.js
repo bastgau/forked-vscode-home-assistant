@@ -10,8 +10,12 @@ module.exports = defineConfig({
     timeout: 20000,
     color: true
   },
-  // Use stable version of VS Code
-  version: 'stable',
+  // Use stable version of VS Code, except on macOS: since VS Code 1.131.0 the
+  // macOS executable is "Contents/MacOS/Code", while @vscode/test-electron
+  // (2.5.2) still starts "Contents/MacOS/Electron" (spawn ... ENOENT).
+  // 1.130.0 is the last version that still ships it. Remove this once
+  // @vscode/test-electron supports the new name.
+  version: process.platform === 'darwin' ? '1.130.0' : 'stable',
   // Use Insiders version for development (uncomment to use Insiders)
   // version: 'insiders',
   // Disable all other extensions during tests
