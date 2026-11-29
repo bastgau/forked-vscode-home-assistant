@@ -1846,11 +1846,23 @@ export class HomeAssistantLanguageService {
     const currentCompletions: CompletionList =
       await this.yamlLanguageService.doComplete(textDocument, position, false);
 
-    const additionalCompletions = await this.getServiceAndEntityCompletions(
-      textDocument,
-      position,
-      currentCompletions,
-    );
+    let additionalCompletions: CompletionItem[] = [];
+    try {
+      additionalCompletions = await this.getServiceAndEntityCompletions(
+        textDocument,
+        position,
+        currentCompletions,
+      );
+    } catch (error) {
+      // The completions coming from Home Assistant (entities, services, areas...)
+      // are an extra. When Home Assistant is not configured or cannot be reached,
+      // the connection rejects with `undefined` or a numeric error code, which
+      // would otherwise make the whole completion request fail with a -32603
+      // "failed unexpectedly without providing any details" error.
+      console.log(
+        `Home Assistant completions are not available (is Home Assistant connected?): ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
 
     if (additionalCompletions.length === 0) {
       return currentCompletions;
